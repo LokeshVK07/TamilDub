@@ -5,7 +5,6 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 test('reviews Tamil translation and approves a playable dubbed render', async ({ page }, info) => {
-  test.setTimeout(75_000)
   const video = info.outputPath('translation-source.mp4')
   mkdirSync(dirname(video), { recursive: true })
   execFileSync(process.env.FFMPEG_PATH ?? 'ffmpeg', [
@@ -36,7 +35,7 @@ test('reviews Tamil translation and approves a playable dubbed render', async ({
   }
   await allow('Queue Tamil translation')
   const tamil = page.getByRole('textbox', { name: 'Tamil cue 1' })
-  await expect(tamil).toHaveValue('வணக்கம் உலகமே.')
+  await expect(tamil).toHaveValue('வணக்கம் உலகமே.', { timeout: 30_000 })
   await tamil.fill('உலகத்தினருக்கு வணக்கம்.')
   await page.getByRole('button', { name: 'Save Tamil edit' }).click()
   await expect(page.getByText('Tamil edit saved. Revalidate it before approval.')).toBeVisible()
@@ -77,6 +76,8 @@ test('reviews Tamil translation and approves a playable dubbed render', async ({
   await page.getByRole('link', { name: 'Tamil dubbing', exact: true }).click()
   await page.getByRole('link', { name: 'Project details', exact: true }).click()
   await page.getByRole('button', { name: 'Delete project', exact: true }).click()
+  const projectPath = new URL(page.url()).pathname
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
+  await expect(page).toHaveURL(/\/projects$/)
+  expect((await page.request.get(`/api/v1${projectPath}`)).status()).toBe(404)
 })

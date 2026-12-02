@@ -4,7 +4,6 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 test('resumes automatic dubbing after a review and separate spending authorisation', async ({ page }, info) => {
-  test.setTimeout(75_000)
   const file = info.outputPath('automatic-source.mp4')
   mkdirSync(dirname(file), { recursive: true })
   execFileSync(process.env.FFMPEG_PATH ?? 'ffmpeg', [
@@ -45,6 +44,8 @@ test('resumes automatic dubbing after a review and separate spending authorisati
   expect((await download).suggestedFilename()).toMatch(/\.mp4$/)
   await page.getByRole('link', { name: 'Project details' }).click()
   await page.getByRole('button', { name: 'Delete project', exact: true }).click()
+  const projectPath = new URL(page.url()).pathname
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
+  await expect(page).toHaveURL(/\/projects$/)
+  expect((await page.request.get(`/api/v1${projectPath}`)).status()).toBe(404)
 })

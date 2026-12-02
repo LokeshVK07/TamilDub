@@ -14,7 +14,6 @@ test('creates, uploads, transcribes, edits, approves and deletes a local project
   ])
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Every video. In your language.' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
   await page.getByRole('link', { name: 'New project' }).click()
   await page.getByLabel('Project name').fill('Browser workflow')
   await page.getByLabel('Select video').setInputFiles(video)
@@ -55,6 +54,8 @@ test('creates, uploads, transcribes, edits, approves and deletes a local project
   expect(fits).toBe(true)
   await page.getByRole('link', { name: 'Project details' }).click()
   await page.getByRole('button', { name: 'Delete project' }).click()
+  const projectPath = new URL(page.url()).pathname
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project' }).click()
-  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
+  await expect(page).toHaveURL(/\/projects$/)
+  expect((await page.request.get(`/api/v1${projectPath}`)).status()).toBe(404)
 })

@@ -158,7 +158,11 @@ class TamilVerifier:
             from faster_whisper import WhisperModel
 
             self.model = WhisperModel(
-                str(self.location), device="cpu", compute_type="int8", local_files_only=True
+                str(self.location),
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=self.settings.whisper_cpu_threads,
+                local_files_only=True,
             )
         samples, rate = read_pcm(path, max_seconds=120, required_channels=1, audible=True)
         audio = mono16(samples, rate)
@@ -168,6 +172,10 @@ class TamilVerifier:
             vad_filter=False,
             beam_size=2,
             condition_on_previous_text=False,
+            # Verification surfaces uncertain cues instead of repeatedly decoding
+            # them. Limit insertions and compute per Whisper audio window.
+            temperature=0.0,
+            max_new_tokens=192,
         )
         found = []
         for row in rows:

@@ -106,6 +106,24 @@ def test_unicode_chunking_keeps_tamil_marks_and_rejects_unbroken_text():
         dub_audio.chunks("a" * 30, 6)
 
 
+def test_tamil_verifier_bounds_decode_work(settings, tmp_path):
+    verifier = TamilVerifier(settings)
+    verifier.location.mkdir(parents=True)
+    for name in ("model.bin", "config.json", "tokenizer.json"):
+        verifier.location.joinpath(name).touch()
+
+    class Recognition:
+        def transcribe(self, samples, **config):
+            assert len(samples) > 0 and config["language"] == "ta"
+            assert config["temperature"] == 0.0 and 0 < config["max_new_tokens"] <= 192
+            return [SimpleNamespace(text=TAMIL)], None
+
+    verifier.model = Recognition()
+    speech = tmp_path / "phrase.wav"
+    FixtureTamilVoice().synthesize(TAMIL, 1, speech, lambda: None)
+    assert verifier.verify(speech, TAMIL, lambda: None)["status"] == "matched"
+
+
 def test_timing_plan_blocks_overlap_and_bounded_overrun():
     cues = [{"start_ms": 100, "end_ms": 800}, {"start_ms": 550, "end_ms": 900}]
     rows = [
