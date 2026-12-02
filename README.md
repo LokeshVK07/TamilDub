@@ -1,6 +1,6 @@
 # தமிழ்Dub
 
-**Every video. In your language.** TamilDub is a local browser-based video localisation studio. Step 1 covers video validation, English speech recognition, dialogue review and subtitles. Step 2 translates the approved English revision with OpenAI and publishes a reviewed Tamil dubbing script. Step 3 generates Tamil speech locally, fits it to the video, and renders a downloadable MP4 with matching subtitle files.
+**Every video. In your language.** TamilDub is a local browser-based video localisation studio. It transcribes English videos, translates dialogue to Tamil, generates local speech and exports a dubbed MP4 and subtitles. You can use the automatic workflow or work through the English, Tamil and dubbing editors.
 
 ## Run on Windows
 
@@ -9,9 +9,11 @@ Use Python 3.11 or 3.12, Node.js 24 with npm, and an FFmpeg build containing FFp
 ```powershell
 cd E:\Dubbing
 ./scripts/setup.ps1 -PrepareModel
+./scripts/prepare-dubbing.ps1 -WithTamilAsr -WithFemaleVoice
+./scripts/launch.ps1
 ```
 
-Run each command in its own PowerShell terminal from the project root.
+Open [TamilDub Studio](http://localhost:5173). Press **Ctrl+C** in the launcher terminal to stop the services. Run `./scripts/launch.ps1 -Check` to see local readiness. Run each command below in a separate terminal if you need to troubleshoot individual services.
 
 ```powershell
 ./scripts/start-dev.ps1 api
@@ -19,7 +21,7 @@ Run each command in its own PowerShell terminal from the project root.
 ./scripts/start-dev.ps1 frontend
 ```
 
-Open [TamilDub Studio](http://localhost:5173) and [FastAPI OpenAPI documentation](http://127.0.0.1:8000/docs). The frontend proxies API requests to the backend. The browser can close while the worker runs.
+The frontend proxies API requests to the backend. You can close the browser while the launcher and worker are running. [FastAPI documentation](http://127.0.0.1:8000/docs)
 
 On macOS or Linux, run `bash scripts/setup.sh --prepare-model` then `bash scripts/start-dev.sh api`, `bash scripts/start-dev.sh worker`, and `bash scripts/start-dev.sh frontend` in separate terminals. See [Setup guide](docs/SETUP_GUIDE.md) for individual commands and non-default ports.
 
@@ -27,6 +29,7 @@ On macOS or Linux, run `bash scripts/setup.sh --prepare-model` then `bash script
 
 - **Projects** lists saved work and opens each source, metadata and job history summary.
 - **New project** uploads one MP4, MOV, MKV or WebM file and queues English recognition. Defaults are 200 MiB and 300 seconds.
+- **Automatic dubbing** saves progress across browser sessions and worker restarts. It pauses for the spending estimate and your consent, and sends issues that need attention to the studio editors. Automatic authorisation is opt-in and recorded separately from human approval.
 - **Project details** shows extraction and recognition progress, video preview, and cancellation or retry when available.
 - **English transcript** plays segments, edits dialogue, displays quality warnings, records review decisions and exports TXT, JSON, SRT and VTT. Approval publishes an immutable reviewed JSON.
 - **Tamil localisation** selects speaking style, region, terminology policy and quality mode. Review an estimate, explicitly confirm the spending cap and external text processing, then queue the translation. Use the bilingual studio to inspect findings, edit or regenerate cues, revalidate changes, and approve a dubbing script.
@@ -43,7 +46,7 @@ Prepare Step 3 models once from the project root. Tamil Whisper is optional for 
 ./scripts/prepare-dubbing.ps1 -WithTamilAsr
 ```
 
-Step 3 ships one supported Tamil voice. Mixed English terms and long or unusually dense cues need listening review. [Step 3 test report](docs/STEP_3_TEST_REPORT.md)
+You can prepare two Tamil voices. Use English cue speaker labels, select the matching voices in **Tamil dubbing**, and override a voice on an individual cue if necessary. [Model compatibility](docs/MODEL_COMPATIBILITY.md)
 
 ## Verify
 
@@ -53,6 +56,8 @@ Step 3 ships one supported Tamil voice. Mixed English terms and long or unusuall
 ```
 
 Install Chromium via Playwright before using `-Browser`, or set `TAMIL_DUB_BROWSER=chrome` for an installed Chrome. [Step 1 quality standards](docs/QUALITY_STANDARDS.md) covers local inference and reference scoring. [Step 2 quality standards](docs/TRANSLATION_QUALITY_STANDARDS.md) covers translation review.
+
+For the manual click-through, expected results and offline test commands, see the [user guide](docs/USER_GUIDE.md). The [release checklist](docs/FINAL_RELEASE_CHECKLIST.md) tracks the outstanding live-provider and language-quality checks.
 
 ## Roadmap
 

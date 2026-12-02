@@ -7,7 +7,7 @@ import { PageHeader } from '../Projects'
 import { Loading, Notice, time } from '../ui'
 import { VideoPlayer } from '../VideoPlayer'
 import { backgroundNames, dubbing, initialMix } from './api'
-import type { Background, DubCue, DubRender, DubRun, Mix } from './api'
+import type { Background, DubCue, DubRender, DubRun, Mix, VoiceChoice, VoiceId } from './api'
 
 function MixFields({ mix, setMix, separated, disabled }: {
   mix: Mix; setMix: (value: Mix) => void; separated: boolean; disabled: boolean
@@ -39,7 +39,7 @@ function MixFields({ mix, setMix, separated, disabled }: {
   </fieldset>
 }
 
-function VoiceSample({ enabled }: { enabled: boolean }) {
+function VoiceSample({ enabled, voice }: { enabled: boolean; voice: VoiceId }) {
   const [sample, setSample] = useState<Blob>()
   const [sampleUrl, setSampleUrl] = useState('')
   const [error, setError] = useState('')
@@ -52,7 +52,7 @@ function VoiceSample({ enabled }: { enabled: boolean }) {
   async function preview() {
     setError('')
     try {
-      const reply = await fetch(url('/dubbing/voices/preview'), json('POST', { voice: 'rasa-male' }))
+      const reply = await fetch(url('/dubbing/voices/preview'), json('POST', { voice }))
       if (!reply.ok) throw new Error((await reply.json()).error?.message ?? 'Voice preview was unavailable.')
       setSample(await reply.blob())
     } catch (err) { setError(messageOf(err)) }
@@ -75,15 +75,19 @@ export function DubbingSetup() {
   }, [projectId])
   const { data, error, loading } = useResource(load)
   const [chosen, setChosen] = useState('')
+  const [voice, setVoice] = useState<VoiceId>('rasa-male')
+  const [speakerVoices, setSpeakerVoices] = useState<Record<string, VoiceId>>({})
   const [mix, setMix] = useState(initialMix)
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState('')
   const translation = data?.ready.translations.find(item => item.id === chosen) ?? data?.ready.translations[0]
+  const voices = data?.ready.voices ?? []
+  const selectedVoice = voices.find(item => item.id === voice) ?? voices[0]
   async function start() {
-    if (!translation || pending) return
+    if (!translation || !selectedVoice || pending) return
     setPending(true)
     setProblem('')
-    try { navigate(`/dubbing-runs/${(await dubbing.create(projectId, translation, mix)).id}`) }
+    try { navigate(`/dubbing-runs/${(await dubbing.create(projectId, translation, mix, selectedVoice.id, speakerVoices)).id}`) }
     catch (err) { setProblem(messageOf(err)) }
     finally { setPending(false) }
   }
@@ -100,13 +104,28 @@ export function DubbingSetup() {
         <section className="card translate-card">
           <h2><Mic size={19} /> Generate Tamil speech</h2>
           <label className="field">Approved Tamil revision
-            <select value={translation?.id ?? ''} onChange={event => setChosen(event.target.value)} disabled={!translation || pending}>
+            <select value={translation?.id ?? ''} onChange={event => { setChosen(event.target.value); setSpeakerVoices({}) }} disabled={!translation || pending}>
               {!translation && <option value="">No approved revision</option>}
               {data.ready.translations.map(item => <option key={item.id} value={item.id}>Translation {item.sequence}, revision {item.revision}</option>)}
             </select>
           </label>
-          <p>Voice <strong>Rasa Tamil male</strong></p>
-          <VoiceSample enabled={data.ready.tts_ready} />
+          <label className="field">Default Tamil voice<select value={selectedVoice?.id ?? ''} disabled={pending || !selectedVoice}
+            onChange={event => setVoice(event.target.value as VoiceId)}>
+            {!selectedVoice && <option value="">No local voice prepared</option>}
+            {voices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          {selectedVoice && <VoiceSample key={selectedVoice.id} voice={selectedVoice.id} enabled />}
+          {translation?.speakers.map(speaker => <label className="field" key={speaker}>Voice for {speaker}
+            <select disabled={pending || !selectedVoice} value={speakerVoices[speaker] ?? ''} onChange={event => {
+              const next = { ...speakerVoices }
+              if (event.target.value) next[speaker] = event.target.value as VoiceId
+              else delete next[speaker]
+              setSpeakerVoices(next)
+            }}>
+              <option value="">Use default voice</option>
+              {voices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>)}
           <form className="translation-form" onSubmit={event => { event.preventDefault(); void start() }}>
             <MixFields mix={mix} setMix={setMix} separated={data.ready.separation_ready} disabled={pending} />
             <div className="button-row"><button className="button primary" disabled={pending || data.ready.busy || !data.ready.enabled || !translation || !data.ready.tts_ready}>Generate Tamil speech</button></div>
@@ -125,8 +144,8 @@ export function DubbingSetup() {
   </div>
 }
 
-function CueCard({ row, runAction, disabled }: {
-  row: DubCue; runAction: (action: () => Promise<unknown>) => Promise<void>; disabled: boolean
+function CueCard({ row, runAction, disabled, voices }: {
+  row: DubCue; runAction: (action: () => Promise<unknown>) => Promise<void>; disabled: boolean; voices: VoiceChoice[]
 }) {
   const [rate, setRate] = useState(row.speech_rate)
   const [start, setStart] = useState(row.start_override_ms?.toString() ?? '')
@@ -156,6 +175,12 @@ function CueCard({ row, runAction, disabled }: {
       </form>
     </div>
     <div className="button-row">
+      <label className="field">Cue voice<select value={row.voice_override ?? ''} disabled={disabled || !voices.length}
+        onChange={event => void runAction(() => dubbing.edit(row, { voice_override: (event.target.value || null) as VoiceId | null }))}>
+        <option value="">Use assigned voice</option>
+        {row.voice_override && !voices.some(voice => voice.id === row.voice_override) && <option value={row.voice_override}>Voice needs preparation</option>}
+        {voices.map(voice => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
+      </select></label>
       <button className="button outline compact" disabled={disabled} onClick={() => runAction(() => dubbing.regenerate(row))}>Regenerate cue</button>
       <button className="button outline compact" disabled={disabled || !row.artifact_id}
         onClick={() => runAction(() => dubbing.edit(row, { reviewed: !row.reviewed }))}>
@@ -194,7 +219,7 @@ function RenderCard({ render, run, onAction, disabled }: {
 }
 
 function RunWorkspace({ data, issue, pending, onAction }: {
-  data: { run: DubRun; cues: DubCue[]; renders: DubRender[]; separated: boolean };
+  data: { run: DubRun; cues: DubCue[]; renders: DubRender[]; separated: boolean; voices: VoiceChoice[] };
   issue: string; pending: boolean; onAction: (action: () => Promise<unknown>) => Promise<void>;
 }) {
   const { run, cues, renders } = data
@@ -244,7 +269,7 @@ function RunWorkspace({ data, issue, pending, onAction }: {
           <label className="check-label"><input type="checkbox" checked={flagged} onChange={event => setFlagged(event.target.checked)} /> Flagged only</label>
         </div>
         {cues.filter(cue => !flagged || cue.placement.issue || cue.verification.warning).map(row =>
-          <CueCard key={`${row.id}:${row.revision}`} row={row} disabled={Boolean(disabled)} runAction={onAction} />)}
+          <CueCard key={`${row.id}:${row.revision}`} row={row} disabled={Boolean(disabled)} runAction={onAction} voices={data.voices} />)}
       </section>
     </div>
   </div>
@@ -257,7 +282,7 @@ export function DubbingStudio() {
     const [cues, renders, ready] = await Promise.all([
       dubbing.segments(runId, signal), dubbing.renders(runId, signal), dubbing.readiness(run.project_id, signal),
     ])
-    return { run, cues, renders, separated: ready.separation_ready }
+    return { run, cues, renders, separated: ready.separation_ready, voices: ready.voices }
   }, [runId])
   const { data, error, loading, refresh } = useResource(load)
   const [pending, setPending] = useState(false)

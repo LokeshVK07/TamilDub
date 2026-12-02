@@ -57,6 +57,7 @@ export interface Segment {
   start_ms: number
   end_ms: number
   original_text: string
+  speaker_id?: string | null
   source_text: string
   review_status: 'pending' | 'reviewed' | 'approved'
   quality_flags: string[]
@@ -146,7 +147,7 @@ export const api = {
   cancel: (job: string) => request<Job>(`/jobs/${job}/cancel`, { method: 'POST' }),
   retry: (job: string) => request<Job>(`/jobs/${job}/retry`, { method: 'POST' }),
   transcript: (id: string, signal?: AbortSignal) => request<Transcript>(`/projects/${id}/segments`, { signal }),
-  edit: (id: string, revision: number, change: { source_text: string } | { reviewed: boolean }) =>
+  edit: (id: string, revision: number, change: { source_text: string } | { reviewed: boolean } | { speaker_id: string | null }) =>
     request<Segment>(`/segments/${id}`, json('PATCH', { revision, ...change })),
   approve: (id: string, transcript_version: number) =>
     request<Project>(`/projects/${id}/approve`, json('POST', { transcript_version })),

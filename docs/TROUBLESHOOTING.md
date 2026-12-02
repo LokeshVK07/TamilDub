@@ -15,3 +15,9 @@
 | Port already in use | Stop the process using the port or update frontend proxy and backend settings together. |
 | Preview cannot play | Download the original or allow the worker to create the optional H.264/AAC preview. Some OS/browser codec combinations vary. |
 | Project deletion is pending | Close players or other software holding those files and repeat deletion. |
+
+## Launcher and automatic workflow
+
+If the browser reports a refused connection, run `./scripts/launch.ps1 -Check` from the repository and start `./scripts/launch.ps1` in a PowerShell terminal. Open [the local studio](http://localhost:5173) after startup. Leave that terminal running. If those ports already belong to an active TamilDub instance, use the existing tab or stop that instance before starting another.
+
+If the workflow stops at the cost estimate, inspect the application **Settings** page. Translation needs a backend key and positive job and daily limits. If it stops during speech, check `./scripts/prepare-dubbing.ps1 -WithTamilAsr -WithFemaleVoice`, then reopen the workflow or retry the relevant job. If it asks for a review, use the linked editor and return after saving the review.

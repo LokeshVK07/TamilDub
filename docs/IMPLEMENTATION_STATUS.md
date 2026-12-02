@@ -43,4 +43,13 @@ The [Step 1 closure audit](STEP_1_FINAL_AUDIT.md) adds clean human audiobook evi
 | Local speech, checks and review | `dubbing/voice.py`, `pipeline.py` and the React dubbing studio. Piper and multilingual Faster Whisper ran on Windows. | One bundled configuration, human intelligibility evaluation open. |
 | Timeline, mixing and output | `dubbing/audio.py` and `render.py`. Real FFmpeg render, stream ranges, timeline bounds, captions and optional original track covered. | Background quality and unusual source timing still need broader material. |
 | Recovery and release | Shared worker and SQLite queue, cue reuse, cancellation, committed artifact hashes, and optimistic edit checks. | Interrupted video encodes restart. Local testing covers Windows CPU and Chrome. |
-| Step 4 | [Handoff](STEP_4_HANDOFF.md) | Deployment and multi-user authentication are future work. |
+| Step 4 | [Final checklist](FINAL_RELEASE_CHECKLIST.md) | Live provider, human quality, and wider deployment acceptance remain open. |
+
+## Step 4
+
+| Requirement | Implementation and evidence | Limit |
+| --- | --- | --- |
+| Automatic processing | `backend/app/workflow.py`, migration `0004`, and `frontend/src/Workflow.tsx`. Parent state drives existing children with separate consent and snapshot authorisation. | Reviews and paid consent pause the workflow. |
+| Multiple voices | Pinned Rasa Tamil male and female Piper models, manual speaker labels, default, per-speaker and per-cue voice settings. | Automatic diarisation remains unverified and unavailable in the app. |
+| Mix quality diagnostics | The runtime can reuse the local English recognizer to flag potential remaining dialogue on the retained background. | Sensitive to masking, music and recognizer confidence. Listening is still required. |
+| Windows release tooling | Single-terminal launcher, local diagnostics, reproducible Git source archive and browser walkthrough. | Installer binaries, Docker runtime, and public deployment are outside verified local operation. |

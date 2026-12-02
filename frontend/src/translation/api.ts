@@ -58,7 +58,7 @@ export interface Run {
   revision: number
   approved_revision: number | null
   profile: Profile
-  status: 'draft' | 'partial' | 'approved' | 'stale'
+  status: 'draft' | 'partial' | 'approved' | 'auto_authorized' | 'stale'
   dependency_status: 'current' | 'source_changed' | 'glossary_changed'
   job: Job | null
   source_segment_count: number

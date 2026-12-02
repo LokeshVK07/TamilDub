@@ -1,5 +1,7 @@
 # Database schema
 
+The diagram shows the original transcription tables. Migration `0004` adds one workflow per project, referencing existing job, translation, dubbing and render records. It also stores default speaker assignments on the dubbing run and optional voice overrides on a speech cue. [Final architecture](FINAL_ARCHITECTURE.md)
+
 ```mermaid
 erDiagram
     PROJECTS ||--o{ JOBS : queues

@@ -56,8 +56,10 @@ def settings(tmp_path, monkeypatch):
     monkeypatch.setenv("DISK_RESERVE_MB", "0")
     monkeypatch.setenv("MAX_UPLOAD_SIZE_MB", "1")
     monkeypatch.setenv("MAX_VIDEO_DURATION_SECONDS", "3")
-    monkeypatch.setenv("WORKER_HEARTBEAT_INTERVAL_SECONDS", ".05")
-    monkeypatch.setenv("WORKER_STALE_TIMEOUT_SECONDS", "3")
+    # Recovery tests expire leases explicitly. Keep real inference and FFmpeg fixtures
+    # from sharing a three-second artificial deadline with a heavily loaded runner.
+    monkeypatch.setenv("WORKER_HEARTBEAT_INTERVAL_SECONDS", "1")
+    monkeypatch.setenv("WORKER_STALE_TIMEOUT_SECONDS", "60")
     config = Settings()
     command.upgrade(Config(ROOT / "alembic.ini"), "head")
     return config

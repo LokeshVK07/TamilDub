@@ -27,6 +27,8 @@ from app.services.storage import Storage
 from app.services.whisper_engine import configured_model, model_ready
 from app.translation.api import routes_for as translation_routes
 from app.workers.job_queue import Queue
+from app.workflow import Automation
+from app.workflow import routes_for as workflow_routes
 
 VERSION = "0.1.0"
 LOGGER = logging.getLogger(__name__)
@@ -268,6 +270,14 @@ def create_app(settings=None, *, dubbing_synthesizer=None, dubbing_verifier=None
 
     app.include_router(router_for(projects, Queue(database, settings)), prefix=PREFIX)
     app.include_router(translation_routes(settings, database, storage), prefix=PREFIX)
+    app.include_router(
+        workflow_routes(
+            Automation(
+                settings, database, storage, voice=dubbing_synthesizer, verifier=dubbing_verifier
+            )
+        ),
+        prefix=PREFIX,
+    )
     app.include_router(
         dubbing_routes(
             settings, database, storage, synthesizer=dubbing_synthesizer, verifier=dubbing_verifier

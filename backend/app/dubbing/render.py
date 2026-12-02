@@ -13,6 +13,7 @@ from app.dubbing.config import DEMUCS_FILE, DEMUCS_SHA256
 from app.dubbing.voice import local_path
 from app.services import media
 from app.services.storage import atomic_write, digest, json_bytes
+from app.services.whisper_engine import model_ready
 
 
 def ffmpeg(settings, arguments, stage, check, *, diagnostics=False):
@@ -283,8 +284,52 @@ def encode_video(settings, video, mix, output, source, include_original, check):
     raise AssertionError("Unreachable encoding state")
 
 
+def residual_english(settings, engine, path, check):
+    if engine is None or not model_ready(settings):
+        return {"status": "not_available", "findings": []}
+    try:
+        normalized = path.with_name("background-review.wav")
+        audio.pcm_convert(settings, path, normalized, check, channels=1, rate=16000)
+        engine.prepare()
+        evidence = engine.transcribe(normalized, lambda _: None, check)
+    except AppError as error:
+        if error.code not in {"MODEL_NOT_AVAILABLE", "TRANSCRIPTION_FAILED"}:
+            raise
+        return {"status": "not_available", "findings": []}
+    findings = []
+    for cue in evidence["segments"]:
+        start, end = cue["start"], cue["end"]
+        text = cue["text"].strip()
+        if (
+            start is not None
+            and end is not None
+            and end - start >= 0.45
+            and cue["avg_logprob"] is not None
+            and cue["avg_logprob"] >= -0.7
+            and cue["no_speech_prob"] is not None
+            and cue["no_speech_prob"] < 0.35
+            and len(re.findall(r"[A-Za-z]+", text)) >= 2
+        ):
+            findings.append(
+                {"start_ms": round(start * 1000), "end_ms": round(end * 1000), "text": text}
+            )
+    return {"status": "review" if findings else "none_detected", "findings": findings}
+
+
 def build_render(
-    settings, separator, source, mix, rows, speeches, video, original, folder, check, progress
+    settings,
+    separator,
+    source,
+    mix,
+    rows,
+    speeches,
+    video,
+    original,
+    folder,
+    check,
+    progress,
+    *,
+    english_engine=None,
 ):
     plan = audio.placements(source, rows, settings.dubbing_max_speed)
     if any(item.issue for item in plan):
@@ -329,6 +374,7 @@ def build_render(
 
     background = None
     background_file = None
+    residual = {"status": "not_applicable", "findings": []}
     if mix["background"] != "dialogue_only":
         progress("dubbing_background", 43)
         path = original
@@ -375,6 +421,12 @@ def build_render(
             warnings.append("The selected background mode yielded no audible background.")
         background_file = folder / "background.wav"
         audio.write_pcm(background_file, background)
+        residual = residual_english(settings, english_engine, background_file, check)
+        (folder / "background-review.wav").unlink(missing_ok=True)
+        if residual["status"] == "review":
+            warnings.append(
+                "English speech may remain in the background. Check the time ranges in the quality report."
+            )
     dialogue_file, intermediate, mix_file = (
         folder / "dialogue.wav",
         folder / "tmp" / "mixed.wav",
@@ -407,6 +459,7 @@ def build_render(
         "loudness": stats,
         "video": video_info,
         "background_mode": mix["background"],
+        "residual_english": residual,
         "mix": mix,
         "warnings": warnings,
         "sample_rate": audio.RATE,

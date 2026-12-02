@@ -102,7 +102,7 @@ class ApprovedSource(BaseModel):
     source_language: Literal["en"]
     target_language: Literal["ta"]
     transcript_version: int = Field(ge=1)
-    approval_status: Literal["approved"]
+    approval_status: Literal["approved", "auto_authorized"]
     duration_ms: int = Field(gt=0)
     timeline: Timeline
     segments: list[SourceSegment] = Field(min_length=1, max_length=500)
@@ -181,7 +181,7 @@ class Timing(Strict):
 
 
 class ScriptVerification(Strict):
-    status: Literal["human_approved"]
+    status: Literal["human_approved", "auto_authorized"]
     unresolved_critical_issues: Literal[0]
 
 
@@ -218,7 +218,7 @@ class DubbingScript(Strict):
     source_transcript_fingerprint: Digest
     translation_version: int = Field(ge=1)
     approved_translation_revision: int = Field(ge=1)
-    approval_status: Literal["approved"]
+    approval_status: Literal["approved", "auto_authorized"]
     duration_ms: int = Field(gt=0)
     timeline: Timeline
     localization: Profile

@@ -1,8 +1,9 @@
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
+from app.dubbing.config import VOICE, VoiceId
 from app.translation.schemas import Strict
 
 
@@ -17,7 +18,10 @@ class Mix(Strict):
 class CreateDub(Strict):
     translation_id: UUID
     expected_translation_revision: int = Field(ge=1)
-    voice: Literal["rasa-male"] = "rasa-male"
+    voice: VoiceId = VOICE
+    speaker_voices: dict[
+        Annotated[str, StringConstraints(min_length=1, max_length=48)], VoiceId
+    ] = Field(default_factory=dict, max_length=64)
     mix: Mix = Field(default_factory=Mix)
 
 
@@ -33,6 +37,7 @@ class CueEdit(Revision):
     speech_rate: float | None = Field(None, ge=0.8, le=1.25)
     start_override_ms: int | None = Field(None, ge=0)
     reviewed: bool | None = None
+    voice_override: VoiceId | None = None
 
     @model_validator(mode="after")
     def has_changes(self):
@@ -51,4 +56,4 @@ class Approve(Revision):
 
 
 class VoicePreview(Strict):
-    voice: Literal["rasa-male"] = "rasa-male"
+    voice: VoiceId = VOICE

@@ -24,7 +24,7 @@ def record_for(storage, session, project_id, artifact_id, kind=None, *, verify_h
     return record
 
 
-def load_dub_source(session, storage, project_id, translation_id, revision):
+def load_dub_source(session, storage, project_id, translation_id, revision, *, automatic=False):
     project = require(session, Project, project_id)
     translation = session.get(TranslationRun, translation_id)
     if (
@@ -37,11 +37,10 @@ def load_dub_source(session, storage, project_id, translation_id, revision):
             "The approved Tamil source was not found for this project.",
             404,
         )
-    if (
-        translation.state != "approved"
-        or translation.approved_revision != revision
-        or translation.revision != revision
-    ):
+    approval = translation.state
+    approved = approval == "approved" and translation.approved_revision == revision
+    authorised = automatic and approval == "auto_authorized"
+    if not (approved or authorised) or translation.revision != revision:
         raise AppError(
             "DUBBING_SOURCE_NOT_APPROVED", "Use the exact current approved Tamil revision.", 409
         )
@@ -50,7 +49,7 @@ def load_dub_source(session, storage, project_id, translation_id, revision):
         select(TranslationRevision).where(
             TranslationRevision.run_id == translation_id,
             TranslationRevision.revision == revision,
-            TranslationRevision.approval == "approved",
+            TranslationRevision.approval == approval,
         )
     )
     script_info = approved.exports.get("DUBBING_SCRIPT") if approved else None
@@ -76,7 +75,8 @@ def load_dub_source(session, storage, project_id, translation_id, revision):
             "DUBBING_SCRIPT_INVALID", "The approved dubbing script failed validation.", 409
         ) from error
     if (
-        data["project_id"] != project_id
+        data["approval_status"] != approval
+        or data["project_id"] != project_id
         or data["translation_run_id"] != translation_id
         or data["approved_translation_revision"] != revision
         or data["source_transcript_fingerprint"] != translation.source_fingerprint
@@ -110,7 +110,12 @@ def load_dub_source(session, storage, project_id, translation_id, revision):
 
 def check_current(session, storage, run):
     source = load_dub_source(
-        session, storage, run.project_id, run.translation_id, run.translation_revision
+        session,
+        storage,
+        run.project_id,
+        run.translation_id,
+        run.translation_revision,
+        automatic=run.source["script"]["approval_status"] == "auto_authorized",
     )
     if (
         fingerprint(source) != run.source_fingerprint

@@ -43,7 +43,7 @@ def downloads(http, project):
 def test_migrations_health_and_project_lifecycle(local, settings):
     http, database = local
     with database.read() as session:
-        assert session.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+        assert session.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
         assert session.execute(text("PRAGMA foreign_keys")).scalar() == 1
         assert session.execute(text("PRAGMA journal_mode")).scalar() == "wal"
     assert http.get(f"{BASE}/health").json()["status"] == "ok"

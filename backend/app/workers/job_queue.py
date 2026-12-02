@@ -1,4 +1,5 @@
 import logging
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from sqlalchemy import delete, select
@@ -28,8 +29,10 @@ class Queue:
         self.database = database
         self.settings = settings
 
-    def enqueue(self, project_id):
-        with self.database.write() as session:
+    def enqueue(self, project_id, *, transaction=None):
+        with (
+            nullcontext(transaction) if transaction is not None else self.database.write()
+        ) as session:
             project = require(session, Project, project_id)
             if active_job(session, project_id):
                 raise AppError(

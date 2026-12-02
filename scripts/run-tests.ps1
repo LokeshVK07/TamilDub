@@ -9,8 +9,8 @@ try {
         if (-not $env:TAMIL_DUB_REAL_MODEL_VIDEO -or -not $env:TAMIL_DUB_REAL_MODEL_CACHE) {
             throw 'Set TAMIL_DUB_REAL_MODEL_VIDEO and TAMIL_DUB_REAL_MODEL_CACHE first.'
         }
-        Invoke-Checked $ProjectPython @('-m', 'pytest')
-    } else { Invoke-Checked $ProjectPython @('-m', 'pytest', '-m', 'not real_model') }
+        Invoke-Checked $ProjectPython @('-m', 'pytest', '-m', 'not live_openai')
+    } else { Invoke-Checked $ProjectPython @('-m', 'pytest', '-m', 'not (real_model or real_dubbing or live_openai)') }
 } finally { Pop-Location }
 Push-Location (Join-Path $ProjectRoot 'frontend')
 try {

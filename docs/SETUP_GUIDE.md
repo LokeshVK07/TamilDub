@@ -2,7 +2,7 @@
 
 Use 64-bit Python 3.11 or 3.12, Node.js 24 with npm, and FFmpeg with FFprobe. The Windows workspace was prepared with Python 3.12.3, Node 24.22.1 and workspace-local FFmpeg 9.1. On Windows install official Python and Node builds and use an FFmpeg Windows build listed on the [FFmpeg downloads page](https://ffmpeg.org/download.html). On Ubuntu install FFmpeg and Python venv support through the distribution package manager. On macOS you can install Python, Node and FFmpeg with Homebrew. Check `ffmpeg -version` and `ffprobe -version` before setup.
 
-From the repository root, run `./scripts/setup.ps1 -PrepareModel` in PowerShell or `bash scripts/setup.sh --prepare-model` in a POSIX shell. Start API, worker and frontend in separate terminals with `scripts/start-dev` and the corresponding component name. The PowerShell scripts can use local FFmpeg and npm tooling under `.tools` when available. For a manual Windows setup:
+For Windows, use the [installation and launcher guide](INSTALLATION_GUIDE.md). On POSIX, run `bash scripts/setup.sh --prepare-model`, then start API, worker and frontend in separate terminals with `scripts/start-dev.sh` and the corresponding component name. The PowerShell scripts can use local FFmpeg and npm tooling under `.tools` when available. For a manual Windows setup:
 
 ```powershell
 python -m venv .venv

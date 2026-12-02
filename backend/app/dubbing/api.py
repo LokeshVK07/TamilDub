@@ -22,7 +22,7 @@ from app.dubbing.schemas import (
     VoicePreview,
 )
 from app.dubbing.source import check_current, load_dub_source, record_for
-from app.dubbing.voice import Piper, TamilVerifier
+from app.dubbing.voice import Piper, TamilVerifier, select_voice, voice_options
 from app.models import Job, Project, now
 from app.repositories import active_job, require
 from app.schemas import JobOut
@@ -39,6 +39,7 @@ class RunOut(BaseModel):
     revision: int
     status: str
     voice: str
+    speaker_voices: dict[str, str]
     mix: Mix
     latest_job: JobOut | None
     current_render_id: str | None
@@ -79,16 +80,57 @@ def invalidate(run):
     run.current_render_id = run.approved_render_id = None
 
 
+def begin_run(session, settings, storage, project_id, body, *, automatic=False):
+    ensure_idle(session, project_id)
+    source = load_dub_source(
+        session,
+        storage,
+        project_id,
+        str(body.translation_id),
+        body.expected_translation_revision,
+        automatic=automatic,
+    )
+    if source["script"]["duration_ms"] > 900_000:
+        raise AppError("DUBBING_DURATION_LIMIT", "Dubbing supports videos up to 15 minutes.", 422)
+    assigned = {cue["speaker_id"] for cue in source["script"]["segments"]}
+    if body.speaker_voices.keys() - assigned:
+        raise AppError(
+            "DUBBING_SPEAKER_INVALID", "Assign voices to speakers in the approved script.", 422
+        )
+    run = DubbingRun(
+        project_id=project_id,
+        translation_id=str(body.translation_id),
+        translation_revision=body.expected_translation_revision,
+        source=source,
+        source_fingerprint=fingerprint(source),
+        mix=body.mix.model_dump(),
+        voice=body.voice,
+        speaker_voices=body.speaker_voices,
+    )
+    session.add(run)
+    session.flush()
+    session.add_all(
+        SpeechSegment(run_id=run.id, position=position)
+        for position in range(len(source["script"]["segments"]))
+    )
+    session.flush()
+    create_job(session, settings, run, "synthesize")
+    return run
+
+
 def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, separator=None):
     router = APIRouter(tags=["Tamil dubbing"])
     voice = synthesizer if synthesizer is not None else Piper(settings)
     tamil = verifier if verifier is not None else TamilVerifier(settings)
     demucs = separator if separator is not None else Demucs(settings)
 
-    def support(*, synthesis=False, background=None):
+    def support(*, synthesis=False, background=None, identifiers=(VOICE,)):
         if not settings.dubbing_enabled:
             raise AppError("DUBBING_DISABLED", "Dubbing is disabled.", 409)
-        if synthesis and not voice.ready():
+        if synthesis and any(
+            (engine := select_voice(voice, identifier)) is None or not engine.ready()
+            for identifier in identifiers
+        ):
             raise AppError("TAMIL_TTS_NOT_PREPARED", "Prepare the local Piper Tamil voice.", 409)
         if synthesis and settings.dubbing_require_asr and not tamil.ready():
             raise AppError(
@@ -128,6 +170,7 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
             "status": state,
             "mix": run.mix,
             "voice": run.voice,
+            "speaker_voices": run.speaker_voices,
             "latest_job": job_data(job) if job else None,
             "current_render_id": run.current_render_id if state != "stale" else None,
             "approved_render_id": run.approved_render_id if state != "stale" else None,
@@ -137,13 +180,14 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
     def models():
         return {
             "enabled": settings.dubbing_enabled,
-            "tts_ready": voice.ready(),
+            "tts_ready": bool(voice_options(voice)),
             "tts_provider": "piper",
             "tts_model": MODEL_REPO,
             "tamil_asr_ready": tamil.ready(),
             "tamil_asr_model": settings.dubbing_asr_model,
             "separation_ready": demucs.ready(),
             "separation_model": "htdemucs",
+            "voices": voice_options(voice),
         }
 
     @router.post("/dubbing/models/prepare")
@@ -158,17 +202,15 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
 
     @router.get("/dubbing/voices")
     def voices():
-        return (
-            [{"id": VOICE, "name": "Rasa Tamil male", "language": "ta-IN"}] if voice.ready() else []
-        )
+        return voice_options(voice)
 
     @router.post("/dubbing/voices/preview", response_class=FileResponse)
     def voice_preview(body: VoicePreview):
-        support(synthesis=True)
-        path = (
-            getattr(voice, "model", settings.model_cache_dir / "piper" / "voice.onnx").parent
-            / "preview.wav"
-        )
+        support(synthesis=True, identifiers=(body.voice,))
+        selected = select_voice(voice, body.voice)
+        path = getattr(
+            selected, "model", settings.model_cache_dir / "piper" / "voice.onnx"
+        ).parent / ("preview.wav" if body.voice == VOICE else f"preview-{body.voice}.wav")
         if not path.is_file():
             raise AppError(
                 "DUBBING_PREVIEW_NOT_PREPARED",
@@ -194,7 +236,7 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
             )
             for translation in translations:
                 try:
-                    load_dub_source(
+                    source = load_dub_source(
                         session, storage, identifier, translation.id, translation.approved_revision
                     )
                 except AppError:
@@ -204,6 +246,13 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
                         "id": translation.id,
                         "sequence": translation.sequence,
                         "revision": translation.approved_revision,
+                        "speakers": sorted(
+                            {
+                                cue["speaker_id"]
+                                for cue in source["script"]["segments"]
+                                if cue["speaker_id"]
+                            }
+                        ),
                     }
                 )
             return {
@@ -214,40 +263,13 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
 
     @router.post("/projects/{project_id}/dubbing-runs", status_code=202, response_model=RunOut)
     def create(project_id: UUID, body: CreateDub):
-        support(synthesis=True, background=body.mix.background)
-        identifier = str(project_id)
+        support(
+            synthesis=True,
+            background=body.mix.background,
+            identifiers={body.voice, *body.speaker_voices.values()},
+        )
         with database.write() as session:
-            source = load_dub_source(
-                session,
-                storage,
-                identifier,
-                str(body.translation_id),
-                body.expected_translation_revision,
-            )
-            ensure_idle(session, identifier)
-            if source["script"]["duration_ms"] > 900_000:
-                raise AppError(
-                    "DUBBING_DURATION_LIMIT",
-                    "Dubbing currently supports videos up to 15 minutes.",
-                    422,
-                )
-            run = DubbingRun(
-                project_id=identifier,
-                translation_id=str(body.translation_id),
-                translation_revision=body.expected_translation_revision,
-                source=source,
-                source_fingerprint=fingerprint(source),
-                mix=body.mix.model_dump(),
-                voice=body.voice,
-            )
-            session.add(run)
-            session.flush()
-            session.add_all(
-                SpeechSegment(run_id=run.id, position=position)
-                for position in range(len(source["script"]["segments"]))
-            )
-            session.flush()
-            create_job(session, settings, run, "synthesize")
+            run = begin_run(session, settings, storage, str(project_id), body)
             return run_data(session, run)
 
     @router.get("/projects/{project_id}/dubbing-runs", response_model=list[RunOut])
@@ -283,6 +305,7 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
                     "reviewed": row.reviewed,
                     "verification": row.verification,
                     "speech_rate": row.speech_rate,
+                    "voice_override": row.voice_override,
                     "start_override_ms": row.start_override_ms,
                     "placement": item.as_dict(),
                 }
@@ -297,7 +320,21 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
             check_current(session, storage, run)
             ensure_idle(session, run.project_id)
             check_revision(body.expected_revision, row.revision)
-            if "speech_rate" in body.model_fields_set:
+            if "voice_override" in body.model_fields_set:
+                if body.voice_override == row.voice_override:
+                    return run_data(session, run)
+                cue = run.source["script"]["segments"][row.position]
+                voice_id = body.voice_override or run.speaker_voices.get(
+                    cue["speaker_id"], run.voice
+                )
+                support(synthesis=True, identifiers=(voice_id,))
+                row.voice_override = body.voice_override
+                row.artifact_id = row.measured_duration_ms = None
+                row.verification = {}
+                row.reviewed = False
+                invalidate(run)
+                create_job(session, settings, run, "synthesize", [row.id])
+            elif "speech_rate" in body.model_fields_set:
                 if body.speech_rate is None:
                     raise AppError("DUBBING_RATE_INVALID", "Choose a nonempty synthesis rate.", 422)
                 if body.speech_rate == row.speech_rate:
@@ -337,7 +374,7 @@ def routes_for(settings, database, storage, *, synthesizer=None, verifier=None, 
             return run_data(session, run)
 
     def regenerate_selected(session, run, ids):
-        support(synthesis=True)
+        support(synthesis=True, identifiers={run.voice, *run.speaker_voices.values()})
         check_current(session, storage, run)
         ensure_idle(session, run.project_id)
         selected = [row for row in segments_for(session, run.id) if row.id in ids]

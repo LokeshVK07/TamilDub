@@ -1,5 +1,7 @@
 # Architecture
 
+The diagram below shows the transcription foundation. See the [final architecture](FINAL_ARCHITECTURE.md) for translation, dubbing and automatic orchestration.
+
 ```mermaid
 flowchart TD
   UI["React and Vite studio"] --> API["FastAPI /api/v1"]

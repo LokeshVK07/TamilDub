@@ -11,7 +11,7 @@ from app.dubbing.audio import normalize_speech, read_pcm
 from app.dubbing.models import DubbingRender, DubbingRun, SpeechSegment
 from app.dubbing.render import Demucs, build_render, ffmpeg, local_input
 from app.dubbing.source import check_current, record_for
-from app.dubbing.voice import Piper, TamilVerifier
+from app.dubbing.voice import Piper, TamilVerifier, select_voice
 from app.models import Artifact, Project
 from app.repositories import require
 from app.translation.source import fingerprint
@@ -32,12 +32,22 @@ def attempt_name(claim):
 
 
 class DubbingPipeline:
-    def __init__(self, queue, storage, synthesizer=None, verifier=None, separator=None):
+    def __init__(
+        self,
+        queue,
+        storage,
+        synthesizer=None,
+        verifier=None,
+        separator=None,
+        *,
+        english_engine=None,
+    ):
         self.queue, self.storage = queue, storage
         self.settings = queue.settings
         self.synthesizer = synthesizer if synthesizer is not None else Piper(queue.settings)
         self.verifier = verifier if verifier is not None else TamilVerifier(queue.settings)
         self.separator = separator if separator is not None else Demucs(queue.settings)
+        self.english_engine = english_engine
 
     def run(self, claim, check):
         with self.queue.database.read() as session:
@@ -76,11 +86,20 @@ class DubbingPipeline:
     def _synthesize(self, claim, check, run, rows, params):
         ids = set(params.get("segment_ids") or [row.id for row in rows])
         selected = [row for row in rows if row.id in ids]
-        identity = self.synthesizer.identity()
+        voices = {}
         verifier = self.verifier.identity()
         for index, row in enumerate(selected):
             check()
             cue = run.source["script"]["segments"][row.position]
+            voice_id = row.voice_override or run.speaker_voices.get(cue["speaker_id"], run.voice)
+            if voice_id not in voices:
+                engine = select_voice(self.synthesizer, voice_id)
+                if engine is None:
+                    raise AppError(
+                        "TAMIL_TTS_NOT_PREPARED", "Prepare the selected Tamil voice.", 409
+                    )
+                voices[voice_id] = (engine, engine.identity())
+            engine, identity = voices[voice_id]
             text = normalize_speech(cue["speech_text"], cue["pronunciation_hints"])
             key = fingerprint(
                 [
@@ -99,7 +118,7 @@ class DubbingPipeline:
                     run.project_id, f"dub/{run.id}/{row.position}-{attempt_name(claim)}.wav"
                 )
                 self.storage.space(8 * 1024 * 1024)
-                self.synthesizer.synthesize(text, row.speech_rate, path, check)
+                engine.synthesize(text, row.speech_rate, path, check)
                 samples, rate = read_pcm(path, max_seconds=120, required_channels=1, audible=True)
                 measured = math.ceil(len(samples) * 1000 / rate)
                 peak = float(np.max(np.abs(samples)))
@@ -203,6 +222,7 @@ class DubbingPipeline:
                 folder,
                 check,
                 lambda stage, value: self.queue.update(claim, stage, value),
+                english_engine=self.english_engine,
             )
         finally:
             temp = self.storage.path(run.project_id, f"{relative}/tmp")

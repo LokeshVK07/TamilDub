@@ -14,13 +14,16 @@ const downloads: Record<string, string> = {
   REVIEWED_TRANSCRIPT: 'Approved JSON', RAW_TRANSCRIPT: 'Raw ASR', TRANSCRIPTION_REPORT: 'Quality report', SOURCE_VIDEO: 'Source video',
 }
 
-export function SegmentCard({ segment, draft, busy, conflict, onChange, onSave, onReview, onPlay, onReload }: {
+export function SegmentCard({ segment, draft, busy, conflict, onChange, onSave, onReview, onPlay, onReload, onSpeaker }: {
   segment: Segment; draft?: string; busy: boolean; conflict: boolean;
   onChange: (text: string) => void; onSave: () => void; onReview: () => void;
   onPlay: () => void; onReload: () => void;
+  onSpeaker?: (speaker: string | null) => void;
 }) {
   const changed = draft !== undefined
   const reviewed = segment.review_status !== 'pending'
+  const [speakerDraft, setSpeakerDraft] = useState<{ revision: number; input: string }>()
+  const speaker = speakerDraft?.revision === segment.revision ? speakerDraft.input : segment.speaker_id ?? ''
   return <article className="segment">
     <div className="segment-time">
       <button className="button play-button" onClick={onPlay} aria-label={`Play segment ${segment.segment_index + 1}`}><Play size={16} /></button>
@@ -33,6 +36,14 @@ export function SegmentCard({ segment, draft, busy, conflict, onChange, onSave, 
       <textarea aria-label={`Segment ${segment.segment_index + 1} English dialogue`} value={draft ?? segment.source_text}
         maxLength={4000} rows={2} onChange={event => onChange(event.target.value)} disabled={busy} />
       {segment.source_text !== segment.original_text.trim() && <details className="original"><summary>Original recognition</summary><p>{segment.original_text}</p></details>}
+      {onSpeaker && <details className="original"><summary>{segment.speaker_id ? `Speaker ${segment.speaker_id}` : 'Assign speaker'}</summary>
+        <div className="button-row">
+          <label className="field">Speaker label<input value={speaker} maxLength={48} disabled={busy || changed || conflict}
+            onChange={event => setSpeakerDraft({ revision: segment.revision, input: event.target.value })} /></label>
+          <button className="button outline compact" type="button" disabled={busy || changed || conflict || speaker.trim() === (segment.speaker_id ?? '')}
+            onClick={() => onSpeaker(speaker.trim() || null)}>Save speaker</button>
+        </div>
+      </details>}
       {segment.quality_flags.length > 0 && <ul className="flag-list" aria-label="Quality warnings">
         {segment.quality_flags.map(flag => <li key={flag}><Flag size={13} />{flag.toLowerCase().replaceAll('_', ' ')}</li>)}
       </ul>}
@@ -206,7 +217,8 @@ export function TranscriptPage() {
         </div>
         {listed.length ? listed.map(segment => <SegmentCard key={segment.id} segment={segment} draft={drafts[segment.id]?.text}
           busy={Boolean(saving)} conflict={conflicts.includes(segment.id)} onChange={text => updateDraft(segment, text)}
-          onSave={() => save(segment)} onReview={() => review(segment)} onPlay={() => play(segment)} onReload={() => reloadRevision(segment)} />)
+          onSave={() => save(segment)} onReview={() => review(segment)} onPlay={() => play(segment)} onReload={() => reloadRevision(segment)}
+          onSpeaker={speaker => void mutate(segment.id, async () => { await api.edit(segment.id, segment.revision, { speaker_id: speaker }) })} />)
           : <div className="empty"><p>No dialogue matches these filters.</p></div>}
       </section>
     </div> : <Notice tone="info">There is no editable dialogue for this project yet. <Link to={back}>View project status</Link>.</Notice>)}

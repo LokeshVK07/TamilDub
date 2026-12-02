@@ -3,8 +3,8 @@ import { Notice } from '../ui'
 import { blockerText } from './api'
 import type { Consent, Estimate } from './api'
 
-export function CostConfirmation({ estimate, busy, action, onConfirm }: {
-  estimate: Estimate; busy: boolean; action: string; onConfirm: (value: Consent) => void;
+export function CostConfirmation({ estimate, busy, action, onConfirm, automatic = false }: {
+  estimate: Estimate; busy: boolean; action: string; onConfirm: (value: Consent) => void; automatic?: boolean;
 }) {
   const [amount, setAmount] = useState('')
   const [spend, setSpend] = useState(false)
@@ -34,7 +34,9 @@ export function CostConfirmation({ estimate, busy, action, onConfirm }: {
       <label className="check-label"><input type="checkbox" checked={spend} onChange={event => setSpend(event.target.checked)} disabled={busy} />
         I authorise provider charges up to this amount.</label>
       <label className="check-label"><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)} disabled={busy} />
-        I agree to send approved English dialogue, glossary and relevant translation text to OpenAI for processing.</label>
+        {automatic
+          ? 'I agree to send English dialogue, glossary and relevant translation text to OpenAI for this workflow.'
+          : 'I agree to send approved English dialogue, glossary and relevant translation text to OpenAI for processing.'}</label>
       <div className="button-row"><button className="button primary" disabled={busy || !estimate.can_authorize || !valid || !spend || !external}>{action}</button></div>
     </form>
   </section>

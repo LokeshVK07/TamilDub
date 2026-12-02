@@ -9,6 +9,7 @@ import { TranscriptPage } from './TranscriptPage'
 import { TranslationSetup } from './translation/Setup'
 import { TranslationStudio } from './translation/Studio'
 import { Layout } from './ui'
+import { WorkflowPage } from './Workflow'
 import './index.css'
 
 function NotFound() {
@@ -38,6 +39,7 @@ const router = createBrowserRouter([{
     { path: 'projects/:projectId/translation', element: <TranslationSetup /> },
     { path: 'translations/:runId', element: <TranslationRoute /> },
     { path: 'projects/:projectId/dubbing', element: <DubbingSetup /> },
+    { path: 'projects/:projectId/workflow', element: <WorkflowPage /> },
     { path: 'dubbing-runs/:runId', element: <DubbingStudio /> },
     { path: 'settings', element: <Settings /> },
     { path: '*', element: <NotFound /> },

@@ -90,7 +90,7 @@ def quality_report(run, rows, usage, dependency, approval):
     }
 
 
-def dubbing_script(run, rows):
+def dubbing_script(run, rows, approval="approved"):
     segments = []
     for row in rows:
         source, draft = row["source"], row["draft"]
@@ -115,7 +115,10 @@ def dubbing_script(run, rows):
                 "speaking_style": run.profile["localization_style"],
                 "pronunciation_hints": draft["pronunciation_hints"],
                 "timing": row["timing"],
-                "verification": {"status": "human_approved", "unresolved_critical_issues": 0},
+                "verification": {
+                    "status": "human_approved" if approval == "approved" else "auto_authorized",
+                    "unresolved_critical_issues": 0,
+                },
             }
         )
     value = DubbingScript.model_validate(
@@ -129,7 +132,7 @@ def dubbing_script(run, rows):
             "source_transcript_fingerprint": run.source_fingerprint,
             "translation_version": run.sequence,
             "approved_translation_revision": run.revision,
-            "approval_status": "approved",
+            "approval_status": approval,
             "duration_ms": run.source["duration_ms"],
             "timeline": run.source["timeline"],
             "localization": run.profile,
@@ -140,13 +143,13 @@ def dubbing_script(run, rows):
     return value.model_dump(mode="json")
 
 
-def publish(session, storage, run, rows, approved=False, dependency="current"):
+def publish(session, storage, run, rows, approved=False, dependency="current", *, automatic=False):
     run.revision += 1
-    run.state = "approved" if approved else "draft"
+    approval = "approved" if approved else "auto_authorized" if automatic else "draft"
+    run.state = approval
     run.approved_revision = run.revision if approved else None
     run.approved_at = datetime.now(UTC).timestamp() if approved else None
     bilingual = [segment_data(row, run.source["segments"][row.position]) for row in rows]
-    approval = "approved" if approved else "draft"
     snapshot = {
         "schema_version": 1,
         "project_id": run.project_id,
@@ -210,10 +213,11 @@ def publish(session, storage, run, rows, approved=False, dependency="current"):
             "application/json",
             json_bytes(tamil),
         )
+    if approved or automatic:
         outputs["DUBBING_SCRIPT"] = (
             "dubbing_script.json",
             "application/json",
-            json_bytes(dubbing_script(run, bilingual)),
+            json_bytes(dubbing_script(run, bilingual, approval)),
         )
     storage.space(sum(len(payload) for _, _, payload in outputs.values()))
     records = {}

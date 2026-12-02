@@ -16,6 +16,7 @@ from app.services.storage import Storage
 from app.services.whisper_engine import WhisperEngine
 from app.translation.pipeline import Dispatch, TranslationPipeline
 from app.workers.job_queue import Queue
+from app.workflow import Automation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -79,19 +80,29 @@ def serve(
     settings.initialize()
     queue = Queue(Database(settings), settings)
     storage = Storage(settings)
+    english = engine or WhisperEngine(settings)
     pipeline = Dispatch(
         queue,
-        Pipeline(settings, storage, queue, engine or WhisperEngine(settings)),
+        Pipeline(settings, storage, queue, english),
         TranslationPipeline(queue, storage, translation_provider),
-        DubbingPipeline(queue, storage, dubbing_synthesizer, dubbing_verifier),
+        DubbingPipeline(
+            queue, storage, dubbing_synthesizer, dubbing_verifier, english_engine=english
+        ),
+    )
+    automation = Automation(
+        settings, queue.database, storage, voice=dubbing_synthesizer, verifier=dubbing_verifier
     )
     worker_id = f"{socket.gethostname()}:{uid()}"
     stopping = threading.Event()
-    for signum in (signal.SIGINT, signal.SIGTERM):
+    signals = [signal.SIGINT, signal.SIGTERM]
+    if hasattr(signal, "SIGBREAK"):
+        signals.append(signal.SIGBREAK)
+    for signum in signals:
         signal.signal(signum, lambda *_: stopping.set())
     LOGGER.info("worker_started worker=%s", worker_id)
     while not stopping.is_set():
         try:
+            automation.tick()
             claim = queue.claim(worker_id)
         except OperationalError:
             LOGGER.error("queue_unavailable Check the SQLite database and run Alembic migrations.")

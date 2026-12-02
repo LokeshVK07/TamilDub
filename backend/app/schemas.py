@@ -32,6 +32,15 @@ class SegmentChange(StrictRequest):
     revision: Annotated[int, Field(ge=1)]
     source_text: DialogueText | None = None
     reviewed: bool | None = None
+    speaker_id: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True, min_length=1, max_length=48, pattern=r"^[^\x00-\x1f\x7f]+$"
+            ),
+        ]
+        | None
+    ) = None
 
     @field_validator("source_text")
     @classmethod
@@ -42,8 +51,17 @@ class SegmentChange(StrictRequest):
 
     @model_validator(mode="after")
     def one_operation(self):
-        if (self.source_text is None) == (self.reviewed is None):
-            raise ValueError("Provide either source text or a review decision")
+        if (
+            sum(
+                (
+                    self.source_text is not None,
+                    self.reviewed is not None,
+                    "speaker_id" in self.model_fields_set,
+                )
+            )
+            != 1
+        ):
+            raise ValueError("Provide one dialogue, review, or speaker change")
         return self
 
 

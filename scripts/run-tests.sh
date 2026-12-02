@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
   ../.venv/bin/python -m ruff check .
   ../.venv/bin/python -m ruff format --check .
   ../.venv/bin/python -m alembic check
-  ../.venv/bin/python -m pytest
+  ../.venv/bin/python -m pytest -m 'not (real_model or real_dubbing or live_openai)'
 )
 (
   cd frontend

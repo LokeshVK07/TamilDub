@@ -6,6 +6,7 @@ foreach ($command in 'python', 'node', 'ffmpeg', 'ffprobe') {
 Push-Location $ProjectRoot
 try {
     if (-not (Test-Path -LiteralPath $ProjectPython)) { Invoke-Checked 'python' @('-m', 'venv', '.venv') }
+    Invoke-Checked $ProjectPython @('-m', 'pip', 'install', 'pip==26.3')
     Invoke-Checked $ProjectPython @('-m', 'pip', 'install', '-r', 'backend/requirements-dev.txt')
     foreach ($directory in 'backend', 'frontend') {
         if (-not (Test-Path -LiteralPath "$directory/.env")) {

@@ -1,4 +1,5 @@
 import re
+from contextlib import nullcontext
 
 from sqlalchemy import delete, func, select
 
@@ -89,7 +90,9 @@ def selected_cues(source, ids):
 
 def run_data(session, storage, run):
     job = session.get(Job, run.latest_job_id) if run.latest_job_id else None
-    dependency = dependency_state(session, storage, run, verify_source=run.state == "approved")
+    dependency = dependency_state(
+        session, storage, run, verify_source=run.state in {"approved", "auto_authorized"}
+    )
     effective = run.state if dependency == "current" else "stale"
     return {
         "id": run.id,
@@ -114,7 +117,7 @@ class Translations:
     def __init__(self, settings, database, storage):
         self.settings, self.database, self.storage = settings, database, storage
 
-    def _dependencies(self, session, project_id, body, operation, run_id=None):
+    def _dependencies(self, session, project_id, body, operation, run_id=None, *, automatic=False):
         if run_id:
             run = require_run(session, run_id)
             rebase = body.use_current_glossary
@@ -187,7 +190,13 @@ class Translations:
             selection = [cue["id"] for cue in cues]
             instructions = body.instructions
         else:
-            source = load_source(session, self.storage, project_id, body.source_transcript_version)
+            source = load_source(
+                session,
+                self.storage,
+                project_id,
+                body.source_transcript_version,
+                automatic=automatic,
+            )
             glossary = glossary_snapshot(session, project_id)
             profile = {key: getattr(body, key) for key in Profile.model_fields}
             cues, selection, instructions = source["segments"], [], ""
@@ -233,10 +242,10 @@ class Translations:
         )
         return source, glossary, profile, selection, instructions, plan, identity
 
-    def estimate(self, project_id, body, operation="generate", run_id=None):
+    def estimate(self, project_id, body, operation="generate", run_id=None, *, automatic=False):
         with self.database.write() as session:
             _, _, _, _, _, plan, identity = self._dependencies(
-                session, project_id, body, operation, run_id
+                session, project_id, body, operation, run_id, automatic=automatic
             )
             session.execute(
                 delete(TranslationEstimate).where(
@@ -301,8 +310,20 @@ class Translations:
                 "maximum_request_limit": self.settings.translation_max_requests,
             }
 
-    def start(self, project_id, body, consent, operation="generate", run_id=None):
-        with self.database.write() as session:
+    def start(
+        self,
+        project_id,
+        body,
+        consent,
+        operation="generate",
+        run_id=None,
+        *,
+        automatic=False,
+        transaction=None,
+    ):
+        with (
+            nullcontext(transaction) if transaction is not None else self.database.write()
+        ) as session:
             project = require(session, Project, project_id)
             if project.status == ProjectState.DELETING:
                 raise AppError("PROJECT_NOT_FOUND", "This project is being deleted.", 404)
@@ -315,7 +336,7 @@ class Translations:
                     409,
                 )
             source, glossary, profile, selection, instructions, plan, identity = self._dependencies(
-                session, project_id, body, operation, run_id
+                session, project_id, body, operation, run_id, automatic=automatic
             )
             estimate = session.get(TranslationEstimate, str(consent.estimate_id))
             if (
@@ -509,17 +530,19 @@ class Translations:
             publish(session, self.storage, run, rows)
             return segment_data(row, source)
 
-    def approve(self, run_id, revision):
-        with self.database.write() as session:
+    def approve(self, run_id, revision, *, automatic=False, transaction=None):
+        with (
+            nullcontext(transaction) if transaction is not None else self.database.write()
+        ) as session:
             run = require_run(session, run_id)
             ensure_idle(session, run.project_id)
             ensure_current(session, self.storage, run)
             check_revision(run, revision)
-            if run.state == "approved":
+            if run.state == "approved" or automatic and run.state == "auto_authorized":
                 return run_data(session, self.storage, run)
             rows = ordered_rows(session, run.id)
             source = run.source["segments"]
-            if run.state != "draft" or [row.source_id for row in rows] != [
+            if run.state not in {"draft", "auto_authorized"} or [row.source_id for row in rows] != [
                 cue["id"] for cue in source
             ]:
                 raise AppError(
@@ -548,7 +571,7 @@ class Translations:
                         "Review cues flagged for possible speech overrun.",
                         409,
                     )
-            publish(session, self.storage, run, rows, approved=True)
+            publish(session, self.storage, run, rows, approved=not automatic, automatic=automatic)
             return run_data(session, self.storage, run)
 
     def save_term(self, project_id, body, term_id=None):

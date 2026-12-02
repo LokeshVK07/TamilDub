@@ -117,6 +117,8 @@ export function UploadForm({ project, onUploaded }: { project?: Project; onUploa
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
+    const automatic = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'automatic'
+    const destination = (id: string) => automatic ? `/projects/${id}/workflow` : `/projects/${id}`
     if (busy || controller.current || !file || !runtime) return
     const invalid = validateFile(file, runtime)
     if (invalid) { setError(invalid); return }
@@ -136,7 +138,7 @@ export function UploadForm({ project, onUploaded }: { project?: Project; onUploa
         const previous = await api.project(savedProject, abort.signal)
         if (previous.status !== 'created') {
           if (onUploaded) onUploaded()
-          else navigate(`/projects/${savedProject}`)
+          else navigate(destination(savedProject))
           return
         }
       }
@@ -145,9 +147,9 @@ export function UploadForm({ project, onUploaded }: { project?: Project; onUploa
       await uploadVideo(id, file, setProgress, abort.signal)
       uploaded = true
       setStage('queueing')
-      await api.transcribe(id)
+      if (!automatic) await api.transcribe(id)
       if (onUploaded) onUploaded()
-      else navigate(`/projects/${id}`)
+      else navigate(destination(id))
     } catch (reason) {
       setError(uploaded ? `The video was saved. ${messageOf(reason)} Open the project to start transcription.` : messageOf(reason))
       if (uploaded && onUploaded) onUploaded()
@@ -186,6 +188,8 @@ export function UploadForm({ project, onUploaded }: { project?: Project; onUploa
         <button className="button primary" disabled={busy || !runtime || !file || Boolean(file && runtime && validateFile(file, runtime))} type="submit">
           <AudioLines size={18} /> Upload and transcribe
         </button>
+        {!project && <button className="button outline" disabled={busy || !runtime || !file || Boolean(file && runtime && validateFile(file, runtime))}
+          type="submit" value="automatic">Upload for automatic dubbing</button>}
         {stage === 'uploading' && progress < 100 && <button className="button outline" type="button" onClick={() => controller.current?.abort()}>Cancel upload</button>}
         {!busy && savedProject && !project && <Link to={`/projects/${savedProject}`} className="button outline">Open project</Link>}
       </div>

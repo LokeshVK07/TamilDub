@@ -18,6 +18,7 @@ class DubbingRun(Modified, Base):
     source_fingerprint: Mapped[str]
     mix: Mapped[dict] = mapped_column(JSON)
     voice: Mapped[str]
+    speaker_voices: Mapped[dict] = mapped_column(JSON, server_default="{}")
     revision: Mapped[int] = mapped_column(default=1)
     latest_job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     approved_render_id: Mapped[str | None]
@@ -35,6 +36,7 @@ class SpeechSegment(Modified, Base):
     measured_duration_ms: Mapped[int | None]
     start_override_ms: Mapped[int | None]
     speech_rate: Mapped[float] = mapped_column(default=1)
+    voice_override: Mapped[str | None]
     reviewed: Mapped[bool] = mapped_column(default=False)
     verification: Mapped[dict] = mapped_column(JSON, default=dict)
 

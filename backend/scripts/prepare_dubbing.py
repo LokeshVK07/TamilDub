@@ -8,16 +8,11 @@ from urllib.request import urlopen
 
 from app.core.config import Settings
 from app.dubbing.audio import read_pcm
-from app.dubbing.config import DEMUCS_FILE, DEMUCS_SHA256, MODEL_FILE, MODEL_REPO
+from app.dubbing.config import DEMUCS_FILE, DEMUCS_SHA256, VOICE, VOICES
 from app.dubbing.render import Demucs
 from app.dubbing.voice import Piper, TamilVerifier
 from app.services.storage import atomic_write, digest
 
-VOICE_REVISION = "0b041f8e882b1e6f41f427169be25bcb0e94f352"
-VOICE_HASHES = {
-    MODEL_FILE: "0df057808d684ce59e3fd1cb02d6bfd5ef860d14a9e3c515c65ca5c61062ce39",
-    MODEL_FILE + ".json": "b4e9c2b637d80f4a6de1be6ffd6c7ae1bc97a1420698e2bf9df7fedc352488d1",
-}
 PREVIEW = "வணக்கம். இன்று தமிழ் மொழியில் ஒரு சிறிய விளக்கத்தைப் பார்க்கலாம்."
 
 
@@ -45,27 +40,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-tamil-asr", action="store_true")
     parser.add_argument("--with-separation", action="store_true")
+    parser.add_argument("--with-female-voice", action="store_true")
     args = parser.parse_args()
     settings = Settings()
     settings.initialize()
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
-    piper = Piper(settings)
-    if not piper.python.is_file():
+    if not Piper(settings).python.is_file():
         parser.error("Install Piper in the separate dubbing environment first.")
-    for name, sha in VOICE_HASHES.items():
-        download(
-            f"https://huggingface.co/{MODEL_REPO}/resolve/{VOICE_REVISION}/{name}",
-            piper.model.parent / name,
-            sha,
-            80 * 1024 * 1024,
-        )
-    with tempfile.TemporaryDirectory(dir=piper.model.parent) as temp:
-        candidate = Path(temp) / "sample.wav"
-        piper.synthesize(PREVIEW, 1, candidate, lambda: None)
-        samples, rate = read_pcm(candidate, max_seconds=20, required_channels=1, audible=True)
-        atomic_write(piper.model.parent / "preview.wav", candidate.read_bytes())
-    print(f"Verified Piper Tamil sample: {len(samples) / rate:.3f} seconds at {rate} Hz.")
+    for identifier in VOICES if args.with_female_voice else (VOICE,):
+        piper = Piper(settings, identifier)
+        label, name, repo, revision, model_sha, config_sha = VOICES[identifier]
+        for file, sha in ((name, model_sha), (name + ".json", config_sha)):
+            download(
+                f"https://huggingface.co/{repo}/resolve/{revision}/{file}",
+                piper.model.parent / file,
+                sha,
+                80 * 1024 * 1024,
+            )
+        with tempfile.TemporaryDirectory(dir=piper.model.parent) as temp:
+            candidate = Path(temp) / "sample.wav"
+            piper.synthesize(PREVIEW, 1, candidate, lambda: None)
+            samples, rate = read_pcm(candidate, max_seconds=20, required_channels=1, audible=True)
+            target = "preview.wav" if identifier == VOICE else f"preview-{identifier}.wav"
+            atomic_write(piper.model.parent / target, candidate.read_bytes())
+        print(f"Verified {label}: {len(samples) / rate:.3f} seconds at {rate} Hz.")
     if args.with_tamil_asr:
         from faster_whisper import download_model
 

@@ -122,7 +122,12 @@ def test_dub_renders_amends_history_and_invalidates_source(approved, settings):
     translation = tamil_approval(client, database, settings, project, version)
     ready = client.get(f"{API}/projects/{project}/dubbing-readiness").json()
     assert ready["translations"] == [
-        {"id": translation["id"], "sequence": 1, "revision": translation["approved_revision"]}
+        {
+            "id": translation["id"],
+            "sequence": 1,
+            "revision": translation["approved_revision"],
+            "speakers": [],
+        }
     ]
     run = start_dub(client, project, translation, include_original_track=True)
     root = f"{API}/dubbing-runs/{run['id']}"

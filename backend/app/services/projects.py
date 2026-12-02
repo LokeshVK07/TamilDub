@@ -230,6 +230,8 @@ class Projects:
             if value is not None and value != row.source_text:
                 row.source_text = value
                 row.review_status = ReviewState.PENDING
+            elif "speaker_id" in change.model_fields_set and row.speaker_id != change.speaker_id:
+                row.speaker_id = change.speaker_id
             elif change.reviewed is not None:
                 review = ReviewState.REVIEWED if change.reviewed else ReviewState.PENDING
                 if row.review_status == review:

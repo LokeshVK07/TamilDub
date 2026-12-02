@@ -9,7 +9,7 @@ import numpy as np
 from app.core.config import ROOT
 from app.core.errors import AppError
 from app.dubbing.audio import chunks, mono16, read_pcm
-from app.dubbing.config import MODEL_FILE, MODEL_REPO, VOICE
+from app.dubbing.config import VOICE, VOICES
 from app.services import media
 from app.services.storage import atomic_write, digest, json_bytes
 
@@ -19,17 +19,20 @@ def local_path(path, default):
 
 
 class Piper:
-    voice_id = VOICE
-
-    def __init__(self, settings):
+    def __init__(self, settings, voice_id=VOICE):
         self.settings = settings
+        self.voice_id = voice_id
+        _, filename, self.repository, self.revision, _, _ = VOICES[voice_id]
         executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
         self.python = local_path(
             settings.dubbing_tts_python, ROOT.parent / ".tools/dub-tts" / executable
         )
         voice_dir = local_path(settings.dubbing_voice_dir, settings.model_cache_dir / "piper")
-        self.model = voice_dir / MODEL_FILE
-        self.config = voice_dir / (MODEL_FILE + ".json")
+        self.model = voice_dir / filename
+        self.config = voice_dir / (filename + ".json")
+
+    def for_voice(self, voice_id):
+        return self if voice_id == self.voice_id else Piper(self.settings, voice_id)
 
     def ready(self):
         return self.python.is_file() and self.model.is_file() and self.config.is_file()
@@ -43,8 +46,9 @@ class Piper:
             )
         return {
             "provider": "piper",
-            "repository": MODEL_REPO,
-            "voice": VOICE,
+            "repository": self.repository,
+            "revision": self.revision,
+            "voice": self.voice_id,
             "model_sha256": digest(self.model),
             "configuration_sha256": digest(self.config),
         }
@@ -76,6 +80,20 @@ class Piper:
             )
         finally:
             request.unlink(missing_ok=True)
+
+
+def select_voice(voice, identifier):
+    if isinstance(voice, Piper):
+        return voice.for_voice(identifier)
+    return voice if identifier == VOICE else None
+
+
+def voice_options(voice):
+    return [
+        {"id": identifier, "name": profile[0], "language": "ta-IN"}
+        for identifier, profile in VOICES.items()
+        if (engine := select_voice(voice, identifier)) is not None and engine.ready()
+    ]
 
 
 def asr_tokens(text):
