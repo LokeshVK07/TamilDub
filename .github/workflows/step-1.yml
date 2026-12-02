@@ -1,4 +1,4 @@
-name: TamilDub Step 1
+name: TamilDub regression
 
 on:
   push:
@@ -6,8 +6,10 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      TAMIL_DUB_BROWSER: chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,8 +25,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install application
         run: bash scripts/setup.sh
-      - name: Install browser
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
+      - name: Check runner browser
+        run: google-chrome --version
       - name: Run checks
         run: bash scripts/run-tests.sh --browser
