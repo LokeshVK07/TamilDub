@@ -14,12 +14,19 @@ from app.core.config import ROOT, Settings
 from app.main import create_app
 from app.workers.runner import serve
 from tests.conftest import FixtureEngine
+from tests.dubbing_fixture import FixtureTamilVerifier, FixtureTamilVoice
 from tests.translation_fixture import FixtureTranslationProvider
 
 
 def main():
     if "--worker" in sys.argv:
-        serve(Settings(), FixtureEngine(), FixtureTranslationProvider())
+        serve(
+            Settings(),
+            FixtureEngine(),
+            FixtureTranslationProvider(),
+            dubbing_synthesizer=FixtureTamilVoice(),
+            dubbing_verifier=FixtureTamilVerifier(),
+        )
         return
     with TemporaryDirectory(prefix="tamildub-browser-") as temp:
         os.environ.update(
@@ -39,7 +46,15 @@ def main():
         command.upgrade(Config(ROOT / "alembic.ini"), "head")
         worker = subprocess.Popen([sys.executable, "-m", "tests.browser_server", "--worker"])
         try:
-            uvicorn.run(create_app(Settings()), host="127.0.0.1", port=8091)
+            uvicorn.run(
+                create_app(
+                    Settings(),
+                    dubbing_synthesizer=FixtureTamilVoice(),
+                    dubbing_verifier=FixtureTamilVerifier(),
+                ),
+                host="127.0.0.1",
+                port=8091,
+            )
         finally:
             worker.terminate()
             worker.wait(timeout=10)

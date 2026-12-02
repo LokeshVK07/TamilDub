@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import ROOT, Settings
 from app.main import create_app
+from tests.dubbing_fixture import FixtureTamilVerifier, FixtureTamilVoice
 
 
 class FixtureEngine:
@@ -64,7 +65,9 @@ def settings(tmp_path, monkeypatch):
 
 @pytest.fixture
 def local(settings):
-    app = create_app(settings)
+    app = create_app(
+        settings, dubbing_synthesizer=FixtureTamilVoice(), dubbing_verifier=FixtureTamilVerifier()
+    )
     with TestClient(app, base_url="http://localhost") as client:
         yield client, app.state.database
 

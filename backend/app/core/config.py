@@ -4,12 +4,13 @@ from typing import Literal
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.dubbing.config import DubbingConfig
 from app.translation.config import TranslationConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class Settings(BaseSettings, TranslationConfig):
+class Settings(BaseSettings, TranslationConfig, DubbingConfig):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     app_name: str = "TamilDub"

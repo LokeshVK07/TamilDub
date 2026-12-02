@@ -9,6 +9,7 @@ from sqlalchemy.exc import OperationalError
 from app.core.config import Settings
 from app.core.errors import AppError, Cancelled, LeaseLost
 from app.database import Database
+from app.dubbing.pipeline import DubbingPipeline
 from app.models import uid
 from app.pipelines.transcription_pipeline import Pipeline
 from app.services.storage import Storage
@@ -67,7 +68,14 @@ def execute_claim(queue, pipeline, claim, worker_id, stopping):
         pulse.join()
 
 
-def serve(settings, engine=None, translation_provider=None):
+def serve(
+    settings,
+    engine=None,
+    translation_provider=None,
+    *,
+    dubbing_synthesizer=None,
+    dubbing_verifier=None,
+):
     settings.initialize()
     queue = Queue(Database(settings), settings)
     storage = Storage(settings)
@@ -75,6 +83,7 @@ def serve(settings, engine=None, translation_provider=None):
         queue,
         Pipeline(settings, storage, queue, engine or WhisperEngine(settings)),
         TranslationPipeline(queue, storage, translation_provider),
+        DubbingPipeline(queue, storage, dubbing_synthesizer, dubbing_verifier),
     )
     worker_id = f"{socket.gethostname()}:{uid()}"
     stopping = threading.Event()

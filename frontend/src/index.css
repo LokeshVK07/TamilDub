@@ -268,3 +268,5 @@ dd { font-weight: 620; }
   .translation-layout, .translation-form-grid { grid-template-columns: minmax(0, 1fr); }
   .bilingual-cue { padding: 12px; }
 }
+.dub-render-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #121a16; }
+.translation-workspace audio { width: 100%; }

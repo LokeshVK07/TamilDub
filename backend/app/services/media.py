@@ -38,7 +38,7 @@ def seconds(value, default=None):
         return default
 
 
-def run(binary, args, timeout, error, check=lambda: None):
+def run(binary, args, timeout, error, check=lambda: None, *, diagnostics=False):
     if not shutil.which(binary):
         raise AppError(
             f"{error[0]}_NOT_AVAILABLE", f"Install {error[0]} and restart TamilDub.", 503
@@ -66,8 +66,9 @@ def run(binary, args, timeout, error, check=lambda: None):
                         process.wait()
                 if process.returncode:
                     raise AppError(error[1], error[2], 422)
-                stdout.seek(0)
-                output = stdout.read(4 * 1024 * 1024 + 1)
+                output_stream = stderr if diagnostics else stdout
+                output_stream.seek(0)
+                output = output_stream.read(4 * 1024 * 1024 + 1)
                 if len(output) > 4 * 1024 * 1024:
                     raise AppError(error[1], "The file contains excessive media metadata.", 422)
                 return output

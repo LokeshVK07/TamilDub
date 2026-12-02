@@ -32,3 +32,5 @@ Each run used the same CPU INT8 configuration. Inference plus model loading took
 From the backend directory run `python -m scripts.evaluate_transcription input.wav reference.txt --term Quilter` in the project environment. The CLI reports WER, name/term checks, numeric and negation tokens, timing validity and processing time. It uses the [existing normalisation policy](QUALITY_STANDARDS.md). Check factual substitutions manually when evaluating approved dialogue.
 
 Remaining P1 work includes broader reference evaluations and less common timeline cases such as unusual container edit lists and stream discontinuities. CUDA, macOS, Linux and public deployment hardening remain P2. The integrated tests found no blocking source-contract or Windows transcription issue.
+
+The Step 3 regression reran real CPU English transcription, the original project lifecycle, audio-offset cases, approval and export checks. Migration `0003` preserved all Step 1 and Step 2 rows, and dubbing artifacts remain separate from the English export list. [Step 3 regression results](STEP_3_TEST_REPORT.md)

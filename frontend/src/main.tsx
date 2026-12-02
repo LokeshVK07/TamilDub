@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, RouterProvider, useParams } from 'react-router-dom'
+import { DubbingSetup, DubbingStudio } from './dubbing/Studio'
 import { ProjectDetails } from './ProjectDetail'
 import { NewProject, ProjectsPage } from './Projects'
 import { Settings } from './Settings'
@@ -36,6 +37,8 @@ const router = createBrowserRouter([{
     { path: 'projects/:projectId/transcript', element: <TranscriptRoute /> },
     { path: 'projects/:projectId/translation', element: <TranslationSetup /> },
     { path: 'translations/:runId', element: <TranslationRoute /> },
+    { path: 'projects/:projectId/dubbing', element: <DubbingSetup /> },
+    { path: 'dubbing-runs/:runId', element: <DubbingStudio /> },
     { path: 'settings', element: <Settings /> },
     { path: '*', element: <NotFound /> },
   ],

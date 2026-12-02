@@ -515,8 +515,9 @@ def severity_rank(notes):
 
 
 class Dispatch:
-    def __init__(self, queue, transcription, translation):
+    def __init__(self, queue, transcription, translation, dubbing=None):
         self.queue, self.transcription, self.translation = queue, transcription, translation
+        self.dubbing = dubbing
 
     def run(self, claim, check):
         with self.queue.database.read() as session:
@@ -525,6 +526,8 @@ class Dispatch:
             self.transcription.run(claim, check)
         elif job_type == "translation":
             self.translation.run(claim, check)
+        elif job_type == "dubbing" and self.dubbing is not None:
+            self.dubbing.run(claim, check)
         else:
             raise AppError(
                 "UNSUPPORTED_JOB_TYPE", "The worker does not support this job type.", 409

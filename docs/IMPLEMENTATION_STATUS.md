@@ -1,4 +1,6 @@
-# Step 1 implementation status
+# Implementation status
+
+## Step 1
 
 | Requirement | Location | Verification |
 | --- | --- | --- |
@@ -14,11 +16,12 @@
 | Setup and CI | `scripts/`, `.github/workflows/step-1.yml` | Windows setup and checks run locally. macOS/Linux launch and hosted CI are unverified in this workspace |
 | Accuracy evaluation | `backend/scripts/wer.py`, `QUALITY_STANDARDS.md` | 17-word synthetic smoke test scored. Representative evaluation remains open |
 | Tamil translation | `backend/app/translation`, `frontend/src/translation` | Step 2 implemented. Offline integration and SDK mock verification, with live-provider quality still open |
-| Dubbing and public deployment | `STEP_3_HANDOFF.md`, `ROADMAP.md` | Future stages |
 
 ## Verification limits
 
 Windows CPU INT8 and Chrome were exercised. CUDA, macOS and Linux were outside the available local test environment. The smoke test covers clean synthetic speech. Accent, technical vocabulary, music, background noise and multi-speaker evaluation still require representative reference recordings. Media coverage is focused on common codecs, with limited testing of edit lists, variable timing and unusual stream metadata. Cancellation during native inference becomes effective when the engine yields control. General recognition replacement for projects that already contain dialogue requires a new project. Public deployment requires authentication and additional isolation.
+
+## Step 2
 
 | Step 2 requirement | Implementation and evidence |
 | --- | --- |
@@ -31,3 +34,13 @@ Windows CPU INT8 and Chrome were exercised. CUDA, macOS and Linux were outside t
 | Actual Tamil language quality | Native Tamil evaluation and paid model checks remain open. See [Step 2 test report](STEP_2_TEST_REPORT.md). |
 
 The [Step 1 closure audit](STEP_1_FINAL_AUDIT.md) adds clean human audiobook evidence from three short clips of one speaker.
+
+## Step 3
+
+| Requirement | Location and evidence | Limit |
+| --- | --- | --- |
+| Approved-source intake and history | `dubbing/source.py` and migration `0003`. Integration tests exercise approval, stale source rejection, versioning and historical download. | A new approved Tamil revision requires a new dubbing run. |
+| Local speech, checks and review | `dubbing/voice.py`, `pipeline.py` and the React dubbing studio. Piper and multilingual Faster Whisper ran on Windows. | One bundled configuration, human intelligibility evaluation open. |
+| Timeline, mixing and output | `dubbing/audio.py` and `render.py`. Real FFmpeg render, stream ranges, timeline bounds, captions and optional original track covered. | Background quality and unusual source timing still need broader material. |
+| Recovery and release | Shared worker and SQLite queue, cue reuse, cancellation, committed artifact hashes, and optimistic edit checks. | Interrupted video encodes restart. Local testing covers Windows CPU and Chrome. |
+| Step 4 | [Handoff](STEP_4_HANDOFF.md) | Deployment and multi-user authentication are future work. |

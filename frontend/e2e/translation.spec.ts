@@ -4,7 +4,8 @@ import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-test('authorises translation, edits and revalidates Tamil, and exports an approved dubbing script', async ({ page }, info) => {
+test('reviews Tamil translation and approves a playable dubbed render', async ({ page }, info) => {
+  test.setTimeout(75_000)
   const video = info.outputPath('translation-source.mp4')
   mkdirSync(dirname(video), { recursive: true })
   execFileSync(process.env.FFMPEG_PATH ?? 'ffmpeg', [
@@ -57,6 +58,23 @@ test('authorises translation, edits and revalidates Tamil, and exports an approv
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await page.locator('body').evaluate(body => body.scrollWidth <= innerWidth)).toBeTruthy()
   await page.getByRole('link', { name: 'Tamil localisation', exact: true }).click()
+  await page.getByRole('link', { name: 'Project details', exact: true }).click()
+  await page.getByRole('link', { name: 'Tamil dubbing', exact: true }).click()
+  await page.getByRole('button', { name: 'Generate Tamil speech' }).click()
+  await page.getByRole('button', { name: 'Render dubbed video' }).click({ timeout: 25_000 })
+  const dubbed = page.getByLabel('Dubbed Tamil video')
+  await expect(dubbed).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => dubbed.evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(1)
+  const captionsUrl = await dubbed.locator('track').getAttribute('src')
+  expect(await (await page.request.get(new URL(captionsUrl!, page.url()).href)).text()).toContain('உலகத்தினருக்கு வணக்கம்.')
+  const acknowledgement = page.getByLabel('I listened to the mix and reviewed its warnings')
+  if (await acknowledgement.isVisible()) await acknowledgement.check()
+  await page.getByRole('button', { name: 'Approve render' }).click()
+  await expect(page.getByRole('button', { name: 'Approve render' })).toHaveCount(0)
+  const videoDownload = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Dubbed MP4' }).click()
+  expect((await videoDownload).suggestedFilename()).toMatch(/\.mp4$/)
+  await page.getByRole('link', { name: 'Tamil dubbing', exact: true }).click()
   await page.getByRole('link', { name: 'Project details', exact: true }).click()
   await page.getByRole('button', { name: 'Delete project', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click()

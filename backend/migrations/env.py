@@ -2,6 +2,7 @@ from alembic import context
 
 from app.core.config import Settings
 from app.database import Database
+from app.dubbing import models as dubbing_models  # noqa: F401
 from app.models import Base
 from app.translation import models as translation_models  # noqa: F401
 

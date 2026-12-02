@@ -19,6 +19,7 @@ from app.api.v1 import router_for
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.database import Database
+from app.dubbing.api import routes_for as dubbing_routes
 from app.models import Worker, now, uid
 from app.schemas import RuntimeOut
 from app.services.projects import Projects
@@ -130,7 +131,7 @@ class RequestBoundary:
         await self.app(scope, bounded_receive, add_headers)
 
 
-def create_app(settings=None):
+def create_app(settings=None, *, dubbing_synthesizer=None, dubbing_verifier=None):
     settings = settings or Settings()
     database = Database(settings)
     storage = Storage(settings)
@@ -267,6 +268,12 @@ def create_app(settings=None):
 
     app.include_router(router_for(projects, Queue(database, settings)), prefix=PREFIX)
     app.include_router(translation_routes(settings, database, storage), prefix=PREFIX)
+    app.include_router(
+        dubbing_routes(
+            settings, database, storage, synthesizer=dubbing_synthesizer, verifier=dubbing_verifier
+        ),
+        prefix=PREFIX,
+    )
     return app
 
 

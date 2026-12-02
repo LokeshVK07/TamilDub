@@ -119,6 +119,7 @@ def router_for(projects, queue):
                 .where(
                     Artifact.project_id == project.id,
                     ~Artifact.type.startswith("TRANSLATION"),
+                    ~Artifact.type.startswith("DUBBING"),
                 )
                 .order_by(Artifact.type, Artifact.version.desc())
             )
@@ -146,6 +147,7 @@ def router_for(projects, queue):
                 record,
                 record.input_fingerprint,
                 verify_hash=record.type.startswith("TRANSLATION_")
+                or record.type.startswith("DUBBING_")
                 or record.type == "REVIEWED_TRANSCRIPT",
             )
         ):

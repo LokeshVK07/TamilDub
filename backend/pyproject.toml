@@ -12,4 +12,5 @@ testpaths = ["tests"]
 markers = [
   "real_model: requires a prepared Faster Whisper model and English speech fixture",
   "live_openai: separate paid provider opt-in with an explicit budget",
+  "real_dubbing: opt-in local Piper and Tamil Whisper with real FFmpeg render",
 ]

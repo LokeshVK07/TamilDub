@@ -111,6 +111,7 @@ export function ProjectDetails() {
     <div className="button-row">
       {hasTranscript && <Link to={`/projects/${data.id}/transcript`} className="button primary"><FileText size={18} /> Open transcript</Link>}
       {hasTranscript && <Link to={`/projects/${data.id}/translation`} className="button outline">Tamil localisation</Link>}
+      {hasTranscript && <Link to={`/projects/${data.id}/dubbing`} className="button outline">Tamil dubbing</Link>}
       {['uploaded', 'no_speech'].includes(data.status) && <button className="button primary" disabled={Boolean(operation)}
         onClick={() => action('start', () => api.transcribe(data.id))}><AudioLines size={18} /> {data.status === 'no_speech' ? 'Transcribe again' : 'Start transcription'}</button>}
       {job && ['queued', 'running'].includes(job.status) && <button className="button outline" disabled={job.cancel_requested || Boolean(operation)}
