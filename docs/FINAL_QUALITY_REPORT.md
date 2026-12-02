@@ -18,3 +18,11 @@ Both pinned Piper voices generated four local 22,050 Hz phrases covering convers
 These are token edit ratios on synthetic audio. `base` reduced disagreement on conversation and code-switching, and both models still flagged seven of eight outputs at the current threshold. Currency and code-switching need native listening. Keep the existing review threshold and default model until representative human review establishes what should change. To repeat the comparison after preparing both voices and recognition models, run `python -m scripts.evaluate_tamil_voices OUTPUT_DIRECTORY` from the backend.
 
 The local English-residual diagnostic identified an audible English positive control and returned no confident finding on a pure tone. The result demonstrates both branches. It leaves residual sensitivity and false positives on real songs and mixed soundtracks open.
+
+## Follow-up checks with published human speech
+
+The first two eligible test clips per gender label were taken from each of the English and Tamil FLEURS archives, with different reference IDs. The audio and reference text were kept in ignored test storage. On four clean English clips, Faster Whisper `small.en` made six word edits across 88 reference words (**6.82% WER**).
+
+On the four human Tamil recordings, the verifier using the existing token edit metric produced **60 edits across 48 words with tiny** and **37 edits across 48 words with base**. Insertions can raise the ratio above 100%. Both models flagged all four. The result establishes that a flag from these recognizers can occur on real human speech. Keep listening review and avoid treating a token disagreement as proof that a Piper voice made a pronunciation error. The small sample does not establish overall Tamil recognition accuracy. [Google FLEURS snapshot](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd)
+
+Demucs also processed a 7.473-second mixture of English speech and a generated three-note background. The local diagnostic found one English range in the input and returned no confident range on the non-vocal stem. The stem retained the input duration. This is one controlled mixture and leaves soundtrack listening and field performance open.

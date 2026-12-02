@@ -2,7 +2,7 @@
 
 ## 1. Start the local app
 
-From `E:\Dubbing`, run `./scripts/launch.ps1` and leave that terminal open. Visit [TamilDub Studio](http://localhost:5173). If the site cannot be reached or an earlier instance owns the ports, see [troubleshooting](TROUBLESHOOTING.md).
+From `E:\Dubbing`, run `./scripts/launch.ps1` and leave that terminal open. Wait for the launcher to say **TamilDub is ready**, then open [TamilDub Studio](http://localhost:5173). If an earlier instance owns the ports, use that instance or see [troubleshooting](TROUBLESHOOTING.md).
 
 ## 2. Try transcription without an API key
 

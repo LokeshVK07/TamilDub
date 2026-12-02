@@ -15,11 +15,18 @@ function Invoke-Checked {
 
 function Invoke-ProjectNpm {
     param([string[]]$Arguments)
-    if (Get-Command npm.cmd -ErrorAction SilentlyContinue) {
-        Invoke-Checked 'npm.cmd' $Arguments
-    } elseif (Test-Path -LiteralPath $ProjectNpm) {
+    if (Test-Path -LiteralPath $ProjectNpm -PathType Leaf) {
         Invoke-Checked 'node' (@($ProjectNpm) + $Arguments)
-    } else {
-        throw 'npm is missing. Install an official Node.js distribution that includes npm.'
+        return
     }
+    $npm = Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $npm) { throw 'npm is missing. Install an official Node.js distribution that includes npm.' }
+    # Standalone npm archives keep the CLI beside their wrapper. The official Node
+    # distribution puts npm under node_modules and its wrapper handles that layout.
+    $standaloneCli = Join-Path (Split-Path -Parent $npm.Source) 'npm-cli.js'
+    if (Test-Path -LiteralPath $standaloneCli -PathType Leaf) {
+        Invoke-Checked 'node' (@($standaloneCli) + $Arguments)
+        return
+    }
+    Invoke-Checked $npm.Source $Arguments
 }

@@ -1,6 +1,6 @@
 # Installation on Windows
 
-Use Python 3.11 or 3.12, Node.js 24 with npm, and FFmpeg with FFprobe and libx264. Add the executables to PATH or use the supported workspace-local tools. From the source folder:
+Use Python 3.11 or 3.12, Node.js 24 with npm, and FFmpeg with FFprobe and libx264. Add the executables to PATH or use the supported workspace-local tools. Setup also recognises a standalone npm archive with its `bin` folder on PATH. From the source folder:
 
 ```powershell
 ./scripts/setup.ps1 -PrepareModel

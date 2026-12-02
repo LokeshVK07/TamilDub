@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, build_opener
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -83,6 +84,32 @@ def interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def check_children(children):
+    for name, process in children:
+        if process.poll() is not None:
+            raise SystemExit(
+                f"{name} stopped with exit code {process.returncode}. Check the output above."
+            )
+
+
+def wait_until_serving(frontend, children):
+    opener = build_opener(ProxyHandler({}))
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        check_children(children)
+        try:
+            with opener.open(frontend.rstrip("/") + "/api/v1/health", timeout=1.5) as response:
+                if response.status != 200:
+                    continue
+            with opener.open(frontend, timeout=5) as page:
+                if page.status == 200 and page.headers.get_content_type() == "text/html":
+                    return
+        except OSError:
+            pass
+        time.sleep(0.5)
+    raise SystemExit("The local frontend could not reach the API. Check the service output above.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -110,7 +137,16 @@ def main():
         )
     origin = urlsplit(settings.frontend_url)
     host, port = origin.hostname, origin.port
-    if origin.scheme != "http" or host not in {"localhost", "127.0.0.1", "::1"} or not port:
+    if (
+        origin.scheme != "http"
+        or host not in {"localhost", "127.0.0.1", "::1"}
+        or not port
+        or origin.username
+        or origin.password
+        or origin.path not in {"", "/"}
+        or origin.query
+        or origin.fragment
+    ):
         parser.error("FRONTEND_URL must be a local HTTP origin with an explicit port.")
     if (
         port == settings.app_port
@@ -152,16 +188,11 @@ def main():
                     ),
                 )
             )
-        print(
-            f"TamilDub is starting at {settings.frontend_url}. Press Ctrl+C to stop all services.",
-            flush=True,
-        )
+        print("Starting TamilDub. Press Ctrl+C to stop all services.", flush=True)
+        wait_until_serving(settings.frontend_url, children)
+        print(f"TamilDub is ready. Open {settings.frontend_url}.", flush=True)
         while True:
-            for name, process in children:
-                if process.poll() is not None:
-                    raise SystemExit(
-                        f"{name} stopped with exit code {process.returncode}. Check the output above."
-                    )
+            check_children(children)
             time.sleep(0.4)
     except KeyboardInterrupt:
         print("Stopping TamilDub.", flush=True)
